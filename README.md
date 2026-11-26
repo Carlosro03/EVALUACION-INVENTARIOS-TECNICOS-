@@ -207,7 +207,7 @@ tr{break-inside:avoid}
       <div class="row"><div class="estado" id="estado">Pega la tabla para empezar</div></div>
     </div>
     <div>
-      <p class="hint">Clientes con permiso (VENDEDOR, código, CLIENTE, DÍAS). Los días se suman a los días base del cliente.</p>
+      <p class="hint">Clientes con permiso (VENDEDOR, código, CLIENTE, DÍAS). El plazo de estos clientes son sus días de permiso (no se les suman los días base).</p>
       <textarea class="big" id="perm" placeholder="Pega aquí el listado de clientes con permiso..."></textarea>
       <div class="row"><div class="estado" id="estadoP"></div></div>
     </div>
@@ -217,12 +217,12 @@ tr{break-inside:avoid}
 <section class="card no-print">
   <h2>Reglas del control</h2>
   <div class="g4" style="margin-bottom:10px">
-    <div class="f"><label>Días base permitidos</label><input id="lim" type="number" min="0" value="15"></div>
+    <div class="f"><label>Días base (clientes sin permiso)</label><input id="lim" type="number" min="0" value="15"></div>
     <div class="f"><label>Tipo de días</label><select id="tipo"><option value="hab">Hábiles (lunes a viernes, sin feriados)</option><option value="cal">Calendario (como el Excel actual)</option></select></div>
     <div class="f"><label>Fecha de corte (vacío = hoy)</label><input id="fcorte" type="date"></div>
     <div class="f"><label>Feriados a excluir (dd/mm/aaaa, uno por línea)</label><textarea id="hol" style="min-height:42px;height:42px"></textarea></div>
   </div>
-  <p class="hint" style="margin:0">La cuenta empieza en la <b>fecha real disponible</b>: la fecha de ingreso o la fecha prevista de entrega, la que sea <b>más tardía</b>. Así, si el producto sale antes de lo previsto, los días no cuentan hasta la fecha prevista. Se marca en atraso cuando los días en bodega superan los días base + el permiso del cliente.</p>
+  <p class="hint" style="margin:0">La cuenta empieza en la <b>fecha real disponible</b>: la fecha de ingreso o la fecha prevista de entrega, la que sea <b>más tardía</b>. Así, si el producto sale antes de lo previsto, los días no cuentan hasta la fecha prevista. Se marca en atraso cuando los días en bodega superan el plazo del cliente: los días base, o los días de su permiso si lo tiene (el permiso reemplaza a los días base, no se suman).</p>
 </section>
 
 <section class="card no-print">
@@ -337,7 +337,7 @@ function corte(){var v=$("fcorte").value;if(v){var a=v.split("-");return new Dat
 function calc(r,cd){
   var a=r.d7?D(r.d7):null,b=r.d9?D(r.d9):null;
   r.base=a&&b?(b>a?r.d9:r.d7):(r.d7||r.d9);
-  r.perm=PERM[nrm(r.t[1])]||0;r.lim=LIM+r.perm;
+  r.perm=PERM[nrm(r.t[1])]||0;r.lim=r.perm>0?r.perm:LIM;
   r.el=r.base?dias(D(r.base),cd):null;
   if(r.el===null){r.st="SIN";r.alerta="SIN FECHA"}
   else if(r.el>r.lim){r.st="ATRASO";r.alerta="ATRASO: "+(r.el-r.lim)+" DÍAS"}
@@ -449,7 +449,7 @@ function render(){
   $("fgen").textContent="Corte al "+p2(cd.getDate())+"/"+p2(cd.getMonth()+1)+"/"+cd.getFullYear()+" · Generado: "+p2(hoy.getDate())+"/"+p2(hoy.getMonth()+1)+"/"+hoy.getFullYear();
   var f=[];[["fv","Vendedor"],["fc","Cliente"],["fp","Pedido(s)"],["fq","Búsqueda"]].forEach(function(a){if($(a[0]).value.trim())f.push(a[1]+": "+$(a[0]).value.trim())});
   [["fe","Estado"],["fpm","Permiso"],["fvl","Validación"]].forEach(function(a){if($(a[0]).value)f.push(a[1]+": "+$(a[0]).selectedOptions[0].text)});
-  $("finfo").textContent="Plazo: "+LIM+" días "+(TIPO==="hab"?"hábiles":"calendario")+" + permiso del cliente · "+(f.length?f.join(" · "):"Sin filtros");
+  $("finfo").textContent="Plazo: "+LIM+" días "+(TIPO==="hab"?"hábiles":"calendario")+" (o los días de permiso del cliente) · "+(f.length?f.join(" · "):"Sin filtros");
   $("rep").style.setProperty("--pfs",(C.length>16?6.5:C.length>13?7.5:C.length>10?8.5:9.5)+"px");
   $("rep").classList.toggle("nost",!$("oSt").checked);$("rep").classList.toggle("notb",!$("oTb").checked);
   if(!R.length){$("stp").innerHTML="";$("tbl").innerHTML='<div class="empty">'+(DATA.length?"Ningún registro coincide con los filtros.":"Pega el inventario de Excel para ver el control.")+"</div>";return}
@@ -497,7 +497,7 @@ function sheetXML(head,rows,widths,last,fr,lastRow,filterRef){
 function colW(n){return'<col min="'+n[0]+'" max="'+n[0]+'" width="'+n[1]+'" customWidth="1"/>'}
 function info(title,sub){
   var cd=CD;
-  return'<row r="1">'+cs("A1",xf(0,3,0,0,""),title)+"</row><row r=\"2\">"+cs("A2",0,sub)+"</row><row r=\"3\">"+cs("A3",0,"Corte al "+p2(cd.getDate())+"/"+p2(cd.getMonth()+1)+"/"+cd.getFullYear()+" · Plazo: "+LIM+" días "+(TIPO==="hab"?"hábiles":"calendario")+" + permiso del cliente · La cuenta empieza en la fecha real disponible (la más tardía entre ingreso y fecha prevista).")+"</row>";
+  return'<row r="1">'+cs("A1",xf(0,3,0,0,""),title)+"</row><row r=\"2\">"+cs("A2",0,sub)+"</row><row r=\"3\">"+cs("A3",0,"Corte al "+p2(cd.getDate())+"/"+p2(cd.getMonth()+1)+"/"+cd.getFullYear()+" · Plazo: "+LIM+" días "+(TIPO==="hab"?"hábiles":"calendario")+" (o los días de permiso del cliente) · La cuenta empieza en la fecha real disponible (la más tardía entre ingreso y fecha prevista).")+"</row>";
 }
 function dataSheet(R,C,title,sub){
   var hd=xf(0,1,2,1,"hc"),r0=6,rn=r0+R.length-1,rows=[];
